@@ -16,9 +16,9 @@ Déployer un serveur web **Nginx** dans un **conteneur Docker**, hébergé sur u
 ```
  PC Windows (navigateur)                     Serveur Proxmox VE
  ┌──────────────────────┐        ┌───────────────────────────────────────────┐
- │ http://IP_VM          │──LAN──▶│ vmbr0 (pont réseau)                       │
- └──────────────────────┘        │   └─ VM 200 "web-docker" (Ubuntu 24.04)    │
-                                 │        IP_VM:80                           │
+ │http://192.168.190.131│──LAN──▶  vmbr0 (pont réseau)                      │
+ └──────────────────────┘        │   └─ VM 200 "web-docker" (Ubuntu 24.04)   │
+                                 │        192.168.190.131:80                           │
                                  │          └─ Docker Engine                 │
                                  │               -p 80:80                    │
                                  │               └─ conteneur "web-nginx"    │
@@ -29,14 +29,14 @@ Déployer un serveur web **Nginx** dans un **conteneur Docker**, hébergé sur u
 
 | Élément | Valeur |
 |---|---|
-| Hyperviseur | Proxmox VE 9.3 (dans VMware Workstation Pro, réseau NAT) — `https://IP_PROXMOX:8006` |
+| Hyperviseur | Proxmox VE 9.3 (dans VMware Workstation Pro, réseau NAT) — `https://192.168.190.129:8006` |
 | VM | ID `200`, nom `web-docker`, 2 vCPU, 2 Go RAM, 20 Go disque, pont `vmbr0` |
 | Système invité | Ubuntu Server 24.04 LTS, utilisateur `ammouna` |
-| IP de la VM | `IP_VM` (à compléter) — passerelle `…` — masque `/24` |
+| IP de la VM | `192.168.190.131` (à compléter) — 192.168.190.2 `…` — masque `/24` |
 | Image Docker | `ammouna/nginx-perso:1.0` (basée sur `nginx:stable-alpine`) |
 | Conteneur | `web-nginx` |
 | Ports | hôte `80/tcp` → conteneur `80/tcp` |
-| Accès | `http://IP_VM` — santé : `http://IP_VM/health` |
+| Accès | `http://192.168.190.131` — santé : `http://192.168.190.131/health` |
 
 ## 3. Structure du dépôt
 
@@ -55,13 +55,13 @@ nginx-docker-proxmox/
 ## 4. Installation
 
 ### 4.0 Proxmox VE
-Proxmox VE 9.3 est installé dans une VM VMware Workstation Pro (4 vCPU avec *Virtualize Intel VT-x/EPT*, 4 Go RAM, 64 Go, réseau NAT). Interface : `https://IP_PROXMOX:8006`.
+Proxmox VE 9.3 est installé dans une VM VMware Workstation Pro (4 vCPU avec *Virtualize Intel VT-x/EPT*, 4 Go RAM, 64 Go, réseau NAT). Interface : `https://192.168.190.129:8006`.
 
 ### 4.1 VM dans Proxmox
 1. Télécharger l'ISO Ubuntu Server 24.04 dans `local (pve) → ISO Images → Download from URL`.
 2. `Create VM` : ID 200, nom `web-docker`, ISO Ubuntu, disque 20 Go, 2 cœurs, 2048 Mo, pont `vmbr0`, VirtIO.
 3. Installer Ubuntu Server en cochant **Install OpenSSH server** (sans le snap Docker).
-4. Relever l'IP : `ip -4 a`, puis se connecter depuis Windows : `ssh ammouna@IP_VM`.
+4. Relever l'IP : `ip -4 a`, puis se connecter depuis Windows : `ssh emna@192.168.190.131`.
 
 ### 4.2 Docker
 ```bash
@@ -74,7 +74,7 @@ docker run --rm hello-world
 
 ### 4.3 Déploiement du serveur web
 ```bash
-git clone https://github.com/VOTRE_PSEUDO/nginx-docker-proxmox.git
+git clone https://github.com/emnaelabed/nginx-docker-proxmox.git
 cd nginx-docker-proxmox
 docker build -t ammouna/nginx-perso:1.0 .
 docker run -d --name web-nginx -p 80:80 --restart unless-stopped ammouna/nginx-perso:1.0
@@ -83,8 +83,8 @@ ou, en une commande : `bash scripts/deploy.sh`
 
 ## 5. Utilisation
 
-- Depuis n'importe quelle machine du réseau local : ouvrir **`http://IP_VM`**.
-- Test en ligne de commande : `curl -I http://IP_VM` → `HTTP/1.1 200 OK` et `X-Served-By: nginx-docker-<id>`.
+- Depuis n'importe quelle machine du réseau local : ouvrir **`http://192.168.190.131`**.
+- Test en ligne de commande : `curl -I http://192.168.190.131` → `HTTP/1.1 200 OK` et `X-Served-By: nginx-docker-<id>`.
 - La page affiche le nom (ID) et l'IP du conteneur ainsi que l'heure de la requête (injectés par Nginx via `sub_filter`).
 
 ## 6. Commandes de gestion du conteneur
