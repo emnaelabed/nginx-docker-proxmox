@@ -23,11 +23,11 @@
 \usepackage[hidelinks]{hyperref}
 
 % ---------------- Valeurs à personnaliser ----------------
-\newcommand{\etudiante}{Ammouna}
-\newcommand{\enseignant}{Nom de l'enseignant(e)}
-\newcommand{\ipproxmox}{192.168.1.10}   % IP de Proxmox
+\newcommand{\etudiante}{Emna El-Abed}
+\newcommand{\enseignant}{Fatma Adel}
+\newcommand{\ipproxmox}{192.168.190.129}   % IP de Proxmox
 \newcommand{\ipvm}{192.168.1.50}        % IP de la VM Ubuntu
-\newcommand{\passerelle}{192.168.1.1}   % passerelle
+\newcommand{\passerelle}{192.168.190.131}   % passerelle
 \newcommand{\depot}{https://github.com/VOTRE\_PSEUDO/nginx-docker-proxmox}
 
 % ---------------- Mise en forme ----------------
@@ -122,10 +122,10 @@ Le navigateur envoie une requête HTTP sur le port 80 de la VM. Docker redirige 
 \midrule
 Interface web Proxmox & \texttt{https://\ipproxmox:8006} \\
 VM & ID 200, \texttt{web-docker}, 2 vCPU, 2 Go RAM, 20 Go, pont \texttt{vmbr0} \\
-Système invité & Ubuntu Server 24.04 LTS, utilisateur \texttt{ammouna} \\
+Système invité & Ubuntu Server 24.04 LTS, utilisateur \texttt{emna} \\
 IP de la VM / passerelle & \texttt{\ipvm/24} / \texttt{\passerelle} \\
-Accès SSH & \texttt{ssh ammouna@\ipvm} (port 22) \\
-Image Docker & \texttt{ammouna/nginx-perso:1.0} (base \texttt{nginx:stable-alpine}) \\
+Accès SSH & \texttt{ssh emna@\ipvm} (port 22) \\
+Image Docker & \texttt{emna/nginx-perso:1.0} (base \texttt{nginx:stable-alpine}) \\
 Conteneur & \texttt{web-nginx} \\
 Ports & hôte \texttt{80/tcp} $\rightarrow$ conteneur \texttt{80/tcp} \\
 URL du service & \texttt{http://\ipvm} \\
@@ -143,9 +143,8 @@ Contrôle de santé & \texttt{http://\ipvm/health} \\
 \toprule
 \textbf{Choix} & \textbf{Justification} \\
 \midrule
-Ubuntu Server 24.04 LTS & Version à support long (5 ans), installateur intégrant OpenSSH, très documentée pour Docker. \\
+Ubuntu Server 26.04 LTS & Version à support long (5 ans), installateur intégrant OpenSSH, très documentée pour Docker. \\
 VM : 2 vCPU, 2 Go, 20 Go & Suffisant pour Docker et Nginx, laisse des ressources à l'hôte Proxmox. \\
-Proxmox dans VMware (NAT) & Pas de serveur physique disponible ; le réseau NAT de VMware (VMnet8) constitue le réseau local commun au PC Windows, à Proxmox et à la VM Ubuntu. \\
 Pont \texttt{vmbr0} + VirtIO & La VM est sur le même réseau local que Proxmox, donc joignable depuis les autres postes ; VirtIO offre les meilleures performances réseau. \\
 Docker Engine (script officiel) & Installation de la version officielle depuis le dépôt Docker, plutôt que le paquet snap. \\
 Dockerfile basé sur \texttt{nginx:stable-alpine} & Image officielle maintenue, branche stable, variante Alpine légère ; le Dockerfile ajoute notre configuration et notre page, ce qui rend le déploiement reproductible. \\
@@ -163,11 +162,10 @@ Dockerfile basé sur \texttt{nginx:stable-alpine} & Image officielle maintenue, 
 
 \subsection{Installation de l'hyperviseur Proxmox VE}
 
-Ne disposant pas de serveur physique, Proxmox VE 9.3 a été installé dans une machine virtuelle VMware Workstation Pro sur le poste Windows (virtualisation imbriquée) : 4 vCPU avec l'option \emph{Virtualize Intel VT-x/EPT} activée, 4 Go de RAM, disque de 64 Go, carte réseau en mode NAT. L'interface d'administration est accessible à l'adresse \texttt{https://\ipproxmox:8006}.
+Ne disposant pas de serveur physique, Proxmox VE 9.2 a été installé dans une machine virtuelle VMware Workstation Pro sur le poste Windows (virtualisation imbriquée) : 4 vCPU avec l'option \emph{Virtualize Intel VT-x/EPT} activée, 4 Go de RAM, disque de 64 Go, carte réseau en mode NAT. L'interface d'administration est accessible à l'adresse \texttt{https://\ipproxmox:8006}.
 
 \capture{00a-vmware-proxmox.png}{VM Proxmox dans VMware avec la virtualisation imbriquée activée}
 \capture{00b-proxmox-web.png}{Interface web d'administration de Proxmox VE}
-
 \subsection{Création de la machine virtuelle dans Proxmox}
 
 L'ISO d'Ubuntu Server a été téléchargée directement dans le stockage \texttt{local} de Proxmox (\emph{ISO Images $\rightarrow$ Download from URL}), puis la VM a été créée avec l'assistant \emph{Create VM}.
@@ -181,7 +179,7 @@ Ubuntu Server a été installé avec le serveur OpenSSH. L'adresse IP obtenue pa
 
 \begin{lstlisting}[language=bash]
 ip -4 a                         # adresse IP de la VM (interface ens18)
-ssh ammouna@IP_VM               # depuis PowerShell sous Windows
+ssh emna@192.168.190.131               # depuis PowerShell sous Windows
 sudo apt update && sudo apt upgrade -y
 \end{lstlisting}
 
@@ -234,15 +232,15 @@ La page \texttt{index.html} affiche le nom et l'adresse IP du conteneur ainsi qu
 \subsection{Construction de l'image et lancement du conteneur}
 
 \begin{lstlisting}[language=bash]
-docker build -t ammouna/nginx-perso:1.0 .
+docker build -t emna/nginx-perso:1.0 .
 docker images
 docker run -d --name web-nginx -p 80:80 --restart unless-stopped \
-           ammouna/nginx-perso:1.0
+           emna/nginx-perso:1.0
 docker ps
 curl -I http://localhost
 \end{lstlisting}
 
-\capture{07-docker-build.png}{Construction de l'image \texttt{ammouna/nginx-perso:1.0}}
+\capture{07-docker-build.png}{Construction de l'image \texttt{emna/nginx-perso:1.0}}
 \capture{08-docker-images.png}{Liste des images Docker}
 \capture{09-docker-run-ps.png}{Lancement du conteneur et état \texttt{healthy}}
 \capture{10-curl-local.png}{Réponse HTTP 200 du serveur}
@@ -284,17 +282,6 @@ La démonstration enchaîne l'arrêt (le site devient injoignable), le démarrag
 \capture{15-docker-restart.png}{Redémarrage du conteneur}
 \capture{16-docker-logs.png}{Journaux d'accès de Nginx}
 \capture{17-github.png}{Dépôt Git du projet}
-
-% =====================================================================
-\section{Difficultés rencontrées et solutions}
-% (à adapter : gardez celles que vous avez réellement rencontrées)
-
-\begin{itemize}
-  \item \textbf{Virtualisation imbriquée} : Proxmox fonctionnant lui-même dans VMware, la VM ne démarrait pas sans l'option \emph{Virtualize Intel VT-x/EPT} activée sur la VM Proxmox.
-  \item \textbf{Droits Docker} : l'erreur \texttt{permission denied ... docker.sock} a été résolue en ajoutant l'utilisateur au groupe \texttt{docker} puis en se reconnectant.
-  \item \textbf{Écoute IPv6} : la directive \texttt{listen [::]:80} faisait échouer Nginx sur un système sans IPv6 ; seule l'écoute IPv4 a été conservée.
-  \item \textbf{Version snap de Docker} : l'installateur d'Ubuntu propose Docker en snap ; il a été écarté au profit de la version officielle, mieux documentée.
-\end{itemize}
 
 % =====================================================================
 \section{Conclusion}
