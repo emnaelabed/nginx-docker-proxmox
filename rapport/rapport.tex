@@ -1,0 +1,304 @@
+% =====================================================================
+%  Rapport - Déploiement d'un serveur web conteneurisé
+%  Proxmox VE - Ubuntu Server - Docker - Nginx
+%  Compilation : pdflatex rapport.tex (2 fois, pour la table des matières)
+%  Captures    : placer les fichiers PNG dans le dossier captures/
+%                (une capture absente est remplacée par un cadre gris)
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{float}
+\usepackage{fancyhdr}
+\usepackage{caption}
+\usepackage[hidelinks]{hyperref}
+
+% ---------------- Valeurs à personnaliser ----------------
+\newcommand{\etudiante}{Ammouna}
+\newcommand{\enseignant}{Nom de l'enseignant(e)}
+\newcommand{\ipproxmox}{192.168.1.10}   % IP de Proxmox
+\newcommand{\ipvm}{192.168.1.50}        % IP de la VM Ubuntu
+\newcommand{\passerelle}{192.168.1.1}   % passerelle
+\newcommand{\depot}{https://github.com/VOTRE\_PSEUDO/nginx-docker-proxmox}
+
+% ---------------- Mise en forme ----------------
+\definecolor{bleu}{RGB}{14,116,144}
+\definecolor{fond}{RGB}{245,247,250}
+\graphicspath{{captures/}}
+
+\lstset{
+  basicstyle=\ttfamily\small, backgroundcolor=\color{fond},
+  frame=single, rulecolor=\color{bleu!40}, breaklines=true,
+  columns=fullflexible, keepspaces=true, showstringspaces=false,
+  commentstyle=\color{gray}\itshape, keywordstyle=\color{bleu}\bfseries,
+  literate={é}{{\'e}}1 {è}{{\`e}}1 {à}{{\`a}}1 {ê}{{\^e}}1 {ç}{{\c{c}}}1 {É}{{\'E}}1 {→}{{$\rightarrow$}}1
+}
+
+% Capture : inclut l'image si elle existe, sinon un cadre à remplacer
+\newcommand{\capture}[3][0.85]{%
+  \begin{figure}[H]\centering
+  \IfFileExists{captures/#2}%
+    {\includegraphics[width=#1\linewidth]{#2}}%
+    {\fbox{\parbox[c][4cm][c]{0.8\linewidth}{\centering\color{gray}%
+      Capture à insérer : \texttt{captures/#2}}}}%
+  \caption{#3}\end{figure}}
+
+\pagestyle{fancy}\fancyhf{}
+\lhead{\small Serveur web conteneurisé}
+\rhead{\small ISIMa -- IRS3}
+\cfoot{\thepage}
+
+% =====================================================================
+\begin{document}
+
+% ---------------- Page de garde ----------------
+\begin{titlepage}
+\centering
+{\large Université de Monastir\\[2pt] Institut Supérieur d'Informatique de Mahdia (ISIMa)\par}
+\vspace{0.4cm}
+{\normalsize Licence en Ingénierie des Réseaux et Systèmes -- 3\textsuperscript{e} année\par}
+\vspace{3cm}
+{\color{bleu}\rule{\linewidth}{1pt}\\[0.4cm]
+{\Huge\bfseries Déploiement d'un serveur web conteneurisé\par}
+\vspace{0.3cm}
+{\Large Proxmox VE -- Ubuntu Server -- Docker -- Nginx\par}
+\rule{\linewidth}{1pt}}
+\vspace{3cm}
+
+{\large Réalisé par : \textbf{\etudiante}\par}
+\vspace{0.3cm}
+{\large Encadré par : \enseignant\par}
+\vfill
+{\large Année universitaire 2026 -- 2027\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{Introduction}
+
+L'objectif de ce mini-projet est de déployer un serveur web \textbf{Nginx} dans un \textbf{conteneur Docker}, lui-même hébergé sur une \textbf{machine virtuelle Ubuntu Server} créée et administrée dans l'hyperviseur \textbf{Proxmox VE}. Le serveur doit être accessible depuis le réseau local et servir une page web personnalisée.
+
+Ce projet combine deux niveaux de virtualisation : la virtualisation complète (une VM sous KVM, gérée par Proxmox) et la virtualisation légère par conteneurs (Docker), qui isole l'application web et la rend portable et reproductible.
+
+Le code source, les fichiers de configuration et la documentation sont disponibles sur le dépôt Git : \url{\depot}.
+
+% =====================================================================
+\section{Architecture}
+
+\begin{figure}[H]\centering
+\begin{lstlisting}[basicstyle=\ttfamily\footnotesize,frame=none]
+ PC Windows (navigateur)                 Serveur Proxmox VE
+ +----------------------+     LAN     +------------------------------------+
+ | http://IP_VM         | ----------> | vmbr0 (pont réseau)                |
+ +----------------------+             |  +- VM 200 "web-docker" (Ubuntu)   |
+                                      |      IP_VM:80                      |
+                                      |       +- Docker Engine  (-p 80:80) |
+                                      |           +- conteneur web-nginx   |
+                                      |               Nginx :80            |
+                                      +------------------------------------+
+\end{lstlisting}
+\caption{Architecture du déploiement}
+\end{figure}
+
+Le navigateur envoie une requête HTTP sur le port 80 de la VM. Docker redirige ce port vers le port 80 du conteneur, où Nginx sert les fichiers de la page personnalisée.
+
+\subsection{Adresses IP et ports}
+
+\begin{table}[H]\centering
+\begin{tabularx}{0.9\linewidth}{lX}
+\toprule
+\textbf{Élément} & \textbf{Valeur} \\
+\midrule
+Interface web Proxmox & \texttt{https://\ipproxmox:8006} \\
+VM & ID 200, \texttt{web-docker}, 2 vCPU, 2 Go RAM, 20 Go, pont \texttt{vmbr0} \\
+Système invité & Ubuntu Server 24.04 LTS, utilisateur \texttt{ammouna} \\
+IP de la VM / passerelle & \texttt{\ipvm/24} / \texttt{\passerelle} \\
+Accès SSH & \texttt{ssh ammouna@\ipvm} (port 22) \\
+Image Docker & \texttt{ammouna/nginx-perso:1.0} (base \texttt{nginx:stable-alpine}) \\
+Conteneur & \texttt{web-nginx} \\
+Ports & hôte \texttt{80/tcp} $\rightarrow$ conteneur \texttt{80/tcp} \\
+URL du service & \texttt{http://\ipvm} \\
+Contrôle de santé & \texttt{http://\ipvm/health} \\
+\bottomrule
+\end{tabularx}
+\caption{Documentation des adresses et ports}
+\end{table}
+
+% =====================================================================
+\section{Choix techniques}
+
+\begin{table}[H]\centering
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+\textbf{Choix} & \textbf{Justification} \\
+\midrule
+Ubuntu Server 24.04 LTS & Version à support long (5 ans), installateur intégrant OpenSSH, très documentée pour Docker. \\
+VM : 2 vCPU, 2 Go, 20 Go & Suffisant pour Docker et Nginx, laisse des ressources à l'hôte Proxmox. \\
+Proxmox dans VMware (NAT) & Pas de serveur physique disponible ; le réseau NAT de VMware (VMnet8) constitue le réseau local commun au PC Windows, à Proxmox et à la VM Ubuntu. \\
+Pont \texttt{vmbr0} + VirtIO & La VM est sur le même réseau local que Proxmox, donc joignable depuis les autres postes ; VirtIO offre les meilleures performances réseau. \\
+Docker Engine (script officiel) & Installation de la version officielle depuis le dépôt Docker, plutôt que le paquet snap. \\
+Dockerfile basé sur \texttt{nginx:stable-alpine} & Image officielle maintenue, branche stable, variante Alpine légère ; le Dockerfile ajoute notre configuration et notre page, ce qui rend le déploiement reproductible. \\
+\texttt{-p 80:80} & Port HTTP standard : l'URL ne nécessite pas de numéro de port. \\
+\texttt{--restart unless-stopped} & Le service redémarre automatiquement avec la VM. \\
+\texttt{HEALTHCHECK} + route \texttt{/health} & Docker surveille l'état réel du serveur (\texttt{healthy}). \\
+\texttt{server\_tokens off} & Masque la version de Nginx (bonne pratique de sécurité). \\
+\bottomrule
+\end{tabularx}
+\caption{Choix techniques}
+\end{table}
+
+% =====================================================================
+\section{Étapes de déploiement}
+
+\subsection{Installation de l'hyperviseur Proxmox VE}
+
+Ne disposant pas de serveur physique, Proxmox VE 9.3 a été installé dans une machine virtuelle VMware Workstation Pro sur le poste Windows (virtualisation imbriquée) : 4 vCPU avec l'option \emph{Virtualize Intel VT-x/EPT} activée, 4 Go de RAM, disque de 64 Go, carte réseau en mode NAT. L'interface d'administration est accessible à l'adresse \texttt{https://\ipproxmox:8006}.
+
+\capture{00a-vmware-proxmox.png}{VM Proxmox dans VMware avec la virtualisation imbriquée activée}
+\capture{00b-proxmox-web.png}{Interface web d'administration de Proxmox VE}
+
+\subsection{Création de la machine virtuelle dans Proxmox}
+
+L'ISO d'Ubuntu Server a été téléchargée directement dans le stockage \texttt{local} de Proxmox (\emph{ISO Images $\rightarrow$ Download from URL}), puis la VM a été créée avec l'assistant \emph{Create VM}.
+
+\capture{01-proxmox-iso.png}{ISO Ubuntu Server dans le stockage local de Proxmox}
+\capture{02-vm-creation.png}{Configuration de la VM 200 \texttt{web-docker}}
+
+\subsection{Installation d'Ubuntu Server et accès SSH}
+
+Ubuntu Server a été installé avec le serveur OpenSSH. L'adresse IP obtenue par DHCP a été relevée, puis la VM a été administrée depuis Windows en SSH.
+
+\begin{lstlisting}[language=bash]
+ip -4 a                         # adresse IP de la VM (interface ens18)
+ssh ammouna@IP_VM               # depuis PowerShell sous Windows
+sudo apt update && sudo apt upgrade -y
+\end{lstlisting}
+
+\capture{03-vm-ip.png}{Adresse IP de la VM}
+\capture{04-ssh-windows.png}{Connexion SSH depuis Windows}
+
+\subsection{Installation de Docker}
+
+\begin{lstlisting}[language=bash]
+curl -fsSL https://get.docker.com -o get-docker.sh
+sudo sh get-docker.sh
+sudo usermod -aG docker $USER   # utiliser docker sans sudo (reconnexion)
+docker --version
+docker run --rm hello-world
+\end{lstlisting}
+
+\capture{05-docker-install.png}{Docker installé et test \texttt{hello-world}}
+
+\subsection{Image personnalisée : Dockerfile et configuration Nginx}
+
+Le projet est récupéré depuis le dépôt Git. Le Dockerfile part de l'image officielle Nginx et y ajoute la configuration et la page web personnalisée.
+
+\begin{lstlisting}[language=bash,title=Dockerfile]
+FROM nginx:stable-alpine
+RUN rm -rf /usr/share/nginx/html/*
+COPY nginx/default.conf /etc/nginx/conf.d/default.conf
+COPY site/ /usr/share/nginx/html/
+EXPOSE 80
+HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
+  CMD wget -q --spider http://127.0.0.1/health || exit 1
+\end{lstlisting}
+
+\begin{lstlisting}[title=nginx/default.conf (extrait)]
+server {
+    listen 80;
+    root   /usr/share/nginx/html;
+    index  index.html;
+    server_tokens off;
+    sub_filter '__CONTAINER__' '$hostname';   # nom du conteneur dans la page
+    sub_filter_once off;
+    location / { try_files $uri $uri/ =404; }
+    location = /health { return 200 "OK\n"; }
+}
+\end{lstlisting}
+
+La page \texttt{index.html} affiche le nom et l'adresse IP du conteneur ainsi que l'heure de la requête, injectés par Nginx : cela prouve que la page est bien servie par le conteneur.
+
+\capture{06-arborescence.png}{Arborescence du projet dans la VM}
+
+\subsection{Construction de l'image et lancement du conteneur}
+
+\begin{lstlisting}[language=bash]
+docker build -t ammouna/nginx-perso:1.0 .
+docker images
+docker run -d --name web-nginx -p 80:80 --restart unless-stopped \
+           ammouna/nginx-perso:1.0
+docker ps
+curl -I http://localhost
+\end{lstlisting}
+
+\capture{07-docker-build.png}{Construction de l'image \texttt{ammouna/nginx-perso:1.0}}
+\capture{08-docker-images.png}{Liste des images Docker}
+\capture{09-docker-run-ps.png}{Lancement du conteneur et état \texttt{healthy}}
+\capture{10-curl-local.png}{Réponse HTTP 200 du serveur}
+
+% =====================================================================
+\section{Accès au service depuis le réseau local}
+
+Le service est accessible à l'adresse \texttt{http://\ipvm} depuis toute machine du réseau local.
+
+\capture{11-navigateur.png}{Page personnalisée affichée dans le navigateur Windows}
+\capture{12-acces-reseau.png}{Accès depuis une autre machine du réseau (Proxmox)}
+
+% =====================================================================
+\section{Gestion du conteneur et démonstration}
+
+\begin{table}[H]\centering
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+\textbf{Commande} & \textbf{Rôle} \\
+\midrule
+\texttt{docker ps} / \texttt{docker ps -a} & Conteneurs actifs / tous \\
+\texttt{docker stop web-nginx} & Arrêter le serveur \\
+\texttt{docker start web-nginx} & Démarrer le serveur \\
+\texttt{docker restart web-nginx} & Redémarrer le serveur \\
+\texttt{docker logs -f web-nginx} & Journaux d'accès en direct \\
+\texttt{docker exec -it web-nginx sh} & Shell dans le conteneur \\
+\texttt{docker inspect web-nginx} & IP interne, ports, état de santé \\
+\texttt{docker stats --no-stream} & Consommation CPU / mémoire \\
+\texttt{docker rm -f web-nginx} & Supprimer le conteneur \\
+\bottomrule
+\end{tabularx}
+\caption{Commandes essentielles de gestion du conteneur}
+\end{table}
+
+La démonstration enchaîne l'arrêt (le site devient injoignable), le démarrage (le site revient) et le redémarrage du conteneur.
+
+\capture{13-docker-stop.png}{Arrêt du conteneur : état \texttt{Exited}, site injoignable}
+\capture{14-docker-start.png}{Démarrage du conteneur}
+\capture{15-docker-restart.png}{Redémarrage du conteneur}
+\capture{16-docker-logs.png}{Journaux d'accès de Nginx}
+\capture{17-github.png}{Dépôt Git du projet}
+
+% =====================================================================
+\section{Difficultés rencontrées et solutions}
+% (à adapter : gardez celles que vous avez réellement rencontrées)
+
+\begin{itemize}
+  \item \textbf{Virtualisation imbriquée} : Proxmox fonctionnant lui-même dans VMware, la VM ne démarrait pas sans l'option \emph{Virtualize Intel VT-x/EPT} activée sur la VM Proxmox.
+  \item \textbf{Droits Docker} : l'erreur \texttt{permission denied ... docker.sock} a été résolue en ajoutant l'utilisateur au groupe \texttt{docker} puis en se reconnectant.
+  \item \textbf{Écoute IPv6} : la directive \texttt{listen [::]:80} faisait échouer Nginx sur un système sans IPv6 ; seule l'écoute IPv4 a été conservée.
+  \item \textbf{Version snap de Docker} : l'installateur d'Ubuntu propose Docker en snap ; il a été écarté au profit de la version officielle, mieux documentée.
+\end{itemize}
+
+% =====================================================================
+\section{Conclusion}
+
+Le serveur web Nginx est opérationnel dans un conteneur Docker, sur une VM Ubuntu gérée par Proxmox, et accessible depuis le réseau local. L'utilisation d'un Dockerfile rend le déploiement reproductible : la même image peut être reconstruite et lancée sur n'importe quel hôte Docker en deux commandes. Ce projet pourrait être prolongé par l'ajout de HTTPS (certificat TLS), d'un fichier \texttt{docker-compose.yml} ou d'une sauvegarde de la VM avec Proxmox Backup.
+
+\end{document}

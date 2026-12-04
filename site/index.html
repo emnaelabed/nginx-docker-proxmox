@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Serveur web conteneurisé — Nginx · Docker · Proxmox</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <p class="tag">Mini-projet · Virtualisation et conteneurs</p>
+    <h1>Serveur web Nginx conteneurisé</h1>
+    <p class="sub">Déployé dans un conteneur Docker, sur une VM Ubuntu hébergée par Proxmox VE</p>
+  </header>
+
+  <main>
+    <section class="card status">
+      <h2>✅ Le serveur fonctionne</h2>
+      <p>Cette page est servie par <strong>Nginx</strong> depuis un <strong>conteneur Docker</strong>.</p>
+      <table>
+        <tr><th>Conteneur (hostname)</th><td><code>__CONTAINER__</code></td></tr>
+        <tr><th>IP du conteneur</th><td><code>__SERVER_ADDR__</code></td></tr>
+        <tr><th>Requête servie le</th><td><code>__DATE__</code></td></tr>
+      </table>
+      <p class="hint">L'identifiant du conteneur change après une suppression / recréation : c'est la preuve que la page vient bien du conteneur.</p>
+    </section>
+
+    <section class="card">
+      <h2>Architecture</h2>
+      <div class="chain">
+        <span>Navigateur (PC Windows)</span><b>→</b>
+        <span>VM Ubuntu :80</span><b>→</b>
+        <span>Docker (port 80→80)</span><b>→</b>
+        <span>Conteneur Nginx :80</span>
+      </div>
+      <p>La VM est créée et administrée dans <strong>Proxmox VE</strong>, reliée au réseau local par le pont <code>vmbr0</code>.</p>
+    </section>
+
+    <section class="card">
+      <h2>Technologies</h2>
+      <ul class="badges">
+        <li>Proxmox VE</li><li>Ubuntu Server 24.04 LTS</li><li>Docker Engine</li><li>Nginx (stable-alpine)</li><li>Git / GitHub</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <p>Réalisé par <strong>Emna ElAbed</strong> · 3<sup>e</sup> année Licence IRS · Institut Supérieur d'Informatique de Mahdia (ISIMa) · 2026-2027</p>
+  </footer>
+</body>
+</html>
